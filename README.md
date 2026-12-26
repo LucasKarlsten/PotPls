@@ -12,7 +12,13 @@ The item is clickable in chat. PotPls ignores your own loot and stays quiet when
 2. Extract it into your WoW Forever client's `Interface/AddOns/` folder.
 3. Check that the path is `Interface/AddOns/PotPls/PotPls.toc`. Restart WoW and enable PotPls in the AddOns menu.
 
-No commands, settings or dependencies. For a manual install from the source archive, copy only the inner `PotPls` folder into `AddOns`.
+## Minimap button
+
+Left-click the potion to switch trade requests on or off. A full-color icon means **ON**. A dim gray icon means **OFF**. Hover to check the current status. The button stays visible either way. Requests start enabled and your choice is saved per character.
+
+If you use a minimap button manager, look for PotPls in its menu. No extra libraries are required.
+
+For a manual install from the source archive, copy only the inner `PotPls` folder into `AddOns`.
 
 ## Verify
 
