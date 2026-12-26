@@ -4,6 +4,15 @@ on:
     branches: [main]
     paths: ['PotPls/PotPls.toc', '.github/workflows/release.yml']
   workflow_dispatch:
+    inputs:
+      submit_existing:
+        description: Submit the current GitHub release to CurseForge if not already uploaded
+        type: boolean
+        default: false
+
+concurrency:
+  group: potpls-release
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -24,11 +33,13 @@ jobs:
           zip -X PotPls.zip PotPls/PotPls.toc PotPls/PotPls.lua
           unzip -t PotPls.zip
       - name: Publish version from the addon manifest
+        id: github_release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(sed -n 's/^## Version: //p' PotPls/PotPls.toc)
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
           if gh release view "v$version" >/dev/null 2>&1; then
             echo "Already published v$version"
             exit 0
@@ -36,3 +47,27 @@ jobs:
           gh release create "v$version" PotPls.zip --target "$GITHUB_SHA" \
             --title "PotPls v$version" \
             --notes 'Download PotPls.zip and extract it into Interface/AddOns/ for WoW Forever. Simulated loot tests passed. In-game verification is pending.'
+          echo "created=true" >> "$GITHUB_OUTPUT"
+      - name: Fetch and verify the published asset
+        if: steps.github_release.outputs.created == 'true' || inputs.submit_existing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.github_release.outputs.tag }}
+        run: |
+          gh release download "$TAG" --pattern PotPls.zip --clobber
+          unzip -t PotPls.zip
+          for file in PotPls/PotPls.toc PotPls/PotPls.lua; do
+            unzip -p PotPls.zip "$file" | cmp - "$file"
+          done
+      - name: Submit to CurseForge
+        if: steps.github_release.outputs.created == 'true' || inputs.submit_existing
+        env:
+          PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
+          CF_TOKEN: ${{ secrets.CURSEFORGE_API_TOKEN }}
+          MANUAL: ${{ inputs.submit_existing }}
+        run: |
+          if [[ -z "$PROJECT_ID" && "$MANUAL" != true ]]; then
+            echo "CurseForge is not configured. Skipping upload."
+            exit 0
+          fi
+          bash .github/scripts/curseforge.sh

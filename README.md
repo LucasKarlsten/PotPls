@@ -1,3 +1,5 @@
+<img src="docs/PotPls.png" alt="PotPls" width="112">
+
 # PotPls
 
 A tiny WoW Forever addon that asks groupmates to trade Major Mana Potions and Major Healing Potions when they loot them.
