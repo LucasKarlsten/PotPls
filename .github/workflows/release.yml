@@ -1,0 +1,38 @@
+name: Release PotPls
+on:
+  push:
+    branches: [main]
+    paths: ['PotPls/PotPls.toc', '.github/workflows/release.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test and package
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y lua5.1
+          lua5.1 tests/loot.lua
+          zip -X PotPls.zip PotPls/PotPls.toc PotPls/PotPls.lua
+          unzip -t PotPls.zip
+      - name: Publish version from the addon manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^## Version: //p' PotPls/PotPls.toc)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "Already published v$version"
+            exit 0
+          fi
+          gh release create "v$version" PotPls.zip --target "$GITHUB_SHA" \
+            --title "PotPls v$version" \
+            --notes 'Download PotPls.zip and extract it into Interface/AddOns/ for WoW Forever. Simulated loot tests passed. In-game verification is pending.'
