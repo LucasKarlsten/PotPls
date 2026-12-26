@@ -25,7 +25,7 @@ SlashCmdList = {}
 UIParent = { GetCenter = function() return 500, 300 end }
 date = function() return "12:30" end
 function SetItemRef(item) clicked = item end
-C_AddOns = { GetAddOnMetadata = function() return "1.2.0" end }
+C_AddOns = { GetAddOnMetadata = function() return "1.2.1" end }
 function CreateFrame(kind, name, parent, template)
     local f = widget()
     function f:SetScript(key, fn) self[key] = fn end

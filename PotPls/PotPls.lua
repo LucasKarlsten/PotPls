@@ -71,7 +71,7 @@ end
 
 local function createHistory()
     window = CreateFrame("Frame", "PotPlsHistory", UIParent, "BackdropTemplate")
-    window:SetSize(328, 102)
+    window:SetSize(324, 98)
     window:SetBackdrop({
         bgFile = "Interface\\Buttons\\WHITE8X8",
         edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12,
@@ -91,8 +91,8 @@ local function createHistory()
         local cx, cy = UIParent:GetCenter()
         PotPlsDB.x, PotPlsDB.y = x - cx, y - cy
     end)
-    title = label(window, "GameFontNormal", 12, -10, 270)
-    empty = label(window, "GameFontDisableSmall", 12, -46, 290)
+    title = label(window, "GameFontNormal", 10, -8, 270)
+    empty = label(window, "GameFontDisableSmall", 10, -44, 290)
     empty:SetText("No potion drops yet.")
     local close = CreateFrame("Button", nil, window, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", 0, 0)
@@ -101,7 +101,7 @@ local function createHistory()
     for i = 1, 3 do
         local row = CreateFrame("Button", nil, window)
         rows[i] = row
-        row:SetPoint("TOPLEFT", 12, -30 - (i - 1) * 21)
+        row:SetPoint("TOPLEFT", 10, -28 - (i - 1) * 21)
         row:SetSize(304, 20)
         row.player = label(row, "GameFontHighlightSmall", 0, -4, 91)
         row.item = label(row, "GameFontHighlightSmall", 94, -4, 170)
