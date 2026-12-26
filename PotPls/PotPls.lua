@@ -156,6 +156,7 @@ local function createButton()
         GameTooltip:AddLine(PotPlsDB.enabled and "|cff66ff66ON|r" or "|cffff6666OFF|r")
         GameTooltip:AddLine("Left-click to toggle trade requests.", 1, 1, 1)
         GameTooltip:AddLine("Right-click to toggle recent drops.", 1, 1, 1)
+        GameTooltip:AddLine("/potpls msg to customize chat.", 1, 1, 1)
         GameTooltip:Show()
     end
     button:SetScript("OnEnter", tooltip)
@@ -172,6 +173,36 @@ local function createButton()
     refresh()
 end
 
+local defaultMessage = "{name} picked up {item}, pls trade"
+
+local function formatRequest(template, name, link)
+    local values = { name = name, item = link }
+    -- Replace in one pass so percent signs and inserted links stay literal.
+    local text = template:gsub("{(%a+)}", values)
+    if #text <= 255 then return text end
+end
+
+local function configureMessage(text)
+    if text == "" then
+        print("PotPls: " .. (PotPlsDB.message or defaultMessage))
+        print("/potpls msg Hey {name}, could I get {item}?")
+        print("/potpls reset to restore the default.")
+        return
+    end
+    if text:find("[|%c]") or text:find("^/") or
+       text:gsub("{name}", ""):gsub("{item}", ""):find("[{}]") then
+        print("PotPls: Use plain text with optional {name} and {item}. Leave out /s.")
+        return
+    end
+    local preview = formatRequest(text, "Tester", "|cffffffff|Hitem:13444|h[Major Mana Potion]|h|r")
+    if not preview then
+        print("PotPls: Message too long. Your previous message is unchanged.")
+        return
+    end
+    PotPlsDB.message = text
+    print("[PotPls saved] " .. preview)
+end
+
 local function handleLoot(message, test)
     if not PotPlsDB.enabled then return end
     if (not test and not IsInGroup()) or (issecretvalue and issecretvalue(message)) then return end
@@ -183,7 +214,16 @@ local function handleLoot(message, test)
     if not test and not groupmate(name) then return end
 
     record(name, link, test)
-    local request = name .. " picked up " .. link .. ", pls trade"
+    local request = formatRequest(PotPlsDB.message or defaultMessage, name, link)
+    if not request then
+        -- A real loot link can be much longer than the preview link.
+        local item = link:match("|h(.-)|h") or "potion"
+        request = formatRequest(PotPlsDB.message or defaultMessage, name, item)
+        if not request then
+            print("PotPls: Request too long. Shorten it with /potpls msg.")
+            return
+        end
+    end
     if test then
         print("[PotPls test] " .. request)
         return
@@ -204,7 +244,16 @@ local samples = {
 
 SLASH_POTPLS1 = "/potpls"
 SlashCmdList.POTPLS = function(input)
-    local cmd = input:lower():match("^%s*(.-)%s*$")
+    local raw = input:match("^%s*(.-)%s*$")
+    local cmd = raw:lower()
+    if cmd == "msg" or cmd:match("^msg%s") then
+        configureMessage(raw:sub(4):match("^%s*(.*)$"))
+        return
+    elseif cmd == "reset" then
+        PotPlsDB.message = nil
+        print("PotPls restored: " .. defaultMessage)
+        return
+    end
     if cmd == "history" then
         toggleHistory()
     elseif cmd == "status" then
@@ -217,7 +266,7 @@ SlashCmdList.POTPLS = function(input)
         end
         handleLoot(string.format(LOOT_ITEM, "Tester", samples[cmd]), true)
     else
-        print("/potpls status | history | test mana | test healing")
+        print("/potpls msg | reset | status | history | test mana | test healing")
     end
 end
 

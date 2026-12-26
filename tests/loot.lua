@@ -25,7 +25,7 @@ SlashCmdList = {}
 UIParent = { GetCenter = function() return 500, 300 end }
 date = function() return "12:30" end
 function SetItemRef(item) clicked = item end
-C_AddOns = { GetAddOnMetadata = function() return "1.2.1" end }
+C_AddOns = { GetAddOnMetadata = function() return "1.3.0" end }
 function CreateFrame(kind, name, parent, template)
     local f = widget()
     function f:SetScript(key, fn) self[key] = fn end
@@ -136,3 +136,40 @@ window:OnDragStop()
 loadAddon()
 assert(window.x == 20 and window.y == -30 and not PotPlsDB.enabled)
 print("Loot, minimap, history, demo and reload tests passed")
+
+local oldPrint, output = print
+print = function(line) output = line end
+local function command(input) SlashCmdList.POTPLS(input) end
+command("MSG Hey {name}, could I get {item}? 100%")
+local template = "Hey {name}, could I get {item}? 100%"
+assert(PotPlsDB.message == template and output:find("Hey Tester", 1, true) and not sent)
+loadAddon()
+assert(PotPlsDB.message == template and not PotPlsDB.enabled)
+button:OnClick("LeftButton")
+command("test healing")
+assert(output:find("Major Healing Potion", 1, true) and not sent)
+count = 2
+local function expect(message, channel, expected)
+    sent = nil
+    event(nil, "CHAT_MSG_LOOT", message)
+    assert(sent == channel .. expected, tostring(sent))
+end
+inside = true
+expect(msg, "SAY", "Hey Bob, could I get "..mana.."? 100%")
+inside, raid = false, false
+expect(healing, "PARTY", "Hey Bob, could I get "..heal.."? 100%")
+raid = true
+expect(msg, "RAID", "Hey Bob, could I get "..mana.."? 100%")
+for _, invalid in ipairs({"msg /s hi","msg {nme}", "msg |Hitem:1", "msg "..string.rep("x",256)}) do
+    command(invalid)
+    assert(PotPlsDB.message == template)
+end
+command("msg Could I have {item}?")
+expect(msg:gsub("13444:0", "13444:"..string.rep("0",220)), "RAID", "Could I have [Major Mana Potion]?")
+command("msg Pots please!")
+expect(msg, "RAID", "Pots please!")
+command("reset")
+assert(not PotPlsDB.message and PotPlsDB.enabled and PotPlsDB.x == 20)
+check(msg, "RAID", mana)
+print = oldPrint
+print("Custom message tests passed")
