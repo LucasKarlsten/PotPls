@@ -18,6 +18,10 @@ id=$(jq -er --arg game "$game" '
     if length == 1 and (.[0] | type) == "number" then .[0]
     else error("Expected one CurseForge game version matching " + $game) end
 ' <<< "$versions")
+if [[ "${1:-}" == "--check" ]]; then
+    echo "Resolved WoW $game to CurseForge version $id. No upload requested."
+    exit 0
+fi
 metadata=$(jq -cn --argjson id "$id" --arg version "$version" '{
     gameVersions: [$id], releaseType: "release", displayName: ("PotPls v" + $version),
     changelogType: "markdown",

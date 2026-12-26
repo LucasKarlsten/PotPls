@@ -48,6 +48,12 @@ jobs:
             --title "PotPls v$version" \
             --notes 'Download PotPls.zip and extract it into Interface/AddOns/ for WoW Forever. Simulated loot tests passed. In-game verification is pending.'
           echo "created=true" >> "$GITHUB_OUTPUT"
+      - name: Check CurseForge version lookup without uploading
+        if: steps.github_release.outputs.created != 'true' && !inputs.submit_existing && vars.CURSEFORGE_PROJECT_ID != ''
+        env:
+          PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
+          CF_TOKEN: ${{ secrets.CURSEFORGE_API_TOKEN }}
+        run: bash .github/scripts/curseforge.sh --check
       - name: Fetch and verify the published asset
         if: steps.github_release.outputs.created == 'true' || inputs.submit_existing
         env:
