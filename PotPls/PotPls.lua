@@ -27,13 +27,114 @@ local function groupmate(name)
     end
 end
 
+local history, demo = {}, {}
+local window, title, empty
+local rows = {}
+local preview = false
+
+local function label(parent, font, x, y, width)
+    local text = parent:CreateFontString(nil, "OVERLAY", font)
+    text:SetPoint("TOPLEFT", x, y)
+    text:SetWidth(width)
+    text:SetJustifyH("LEFT")
+    text:SetWordWrap(false)
+    return text
+end
+
+local function render()
+    local entries = preview and demo or history
+    title:SetText(preview and "PotPls  ·  Test preview" or "PotPls  ·  Recent drops")
+    empty:SetShown(#entries == 0)
+    for i, row in ipairs(rows) do
+        local entry = entries[i]
+        row:SetShown(entry ~= nil)
+        row.link = entry and entry.link
+        if entry then
+            row.player:SetText(entry.name)
+            row.item:SetText(entry.link)
+            row.time:SetText(entry.time)
+        end
+    end
+end
+
+local function toggleHistory()
+    if preview then
+        preview = false
+        window:Hide()
+        render()
+        return
+    end
+    PotPlsDB.showHistory = not window:IsShown()
+    render()
+    window:SetShown(PotPlsDB.showHistory)
+end
+
+local function createHistory()
+    window = CreateFrame("Frame", "PotPlsHistory", UIParent, "BackdropTemplate")
+    window:SetSize(328, 102)
+    window:SetBackdrop({
+        bgFile = "Interface\\Buttons\\WHITE8X8",
+        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12,
+        insets = { left = 3, right = 3, top = 3, bottom = 3 },
+    })
+    window:SetBackdropColor(0.03, 0.02, 0.01, 0.84)
+    window:SetBackdropBorderColor(0.95, 0.73, 0.32)
+    window:SetClampedToScreen(true)
+    window:SetPoint("CENTER", UIParent, "CENTER", PotPlsDB.x or 0, PotPlsDB.y or 140)
+    window:SetMovable(true)
+    window:EnableMouse(true)
+    window:RegisterForDrag("LeftButton")
+    window:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    window:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        local x, y = self:GetCenter()
+        local cx, cy = UIParent:GetCenter()
+        PotPlsDB.x, PotPlsDB.y = x - cx, y - cy
+    end)
+    title = label(window, "GameFontNormal", 12, -10, 270)
+    empty = label(window, "GameFontDisableSmall", 12, -46, 290)
+    empty:SetText("No potion drops yet.")
+    local close = CreateFrame("Button", nil, window, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", 0, 0)
+    close:SetScript("OnClick", toggleHistory)
+
+    for i = 1, 3 do
+        local row = CreateFrame("Button", nil, window)
+        rows[i] = row
+        row:SetPoint("TOPLEFT", 12, -30 - (i - 1) * 21)
+        row:SetSize(304, 20)
+        row.player = label(row, "GameFontHighlightSmall", 0, -4, 91)
+        row.item = label(row, "GameFontHighlightSmall", 94, -4, 170)
+        row.time = label(row, "GameFontDisableSmall", 268, -4, 36)
+        row:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetHyperlink(self.link)
+        end)
+        row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        row:SetScript("OnClick", function(self, mouse)
+            SetItemRef(self.link:match("|H([^|]+)|h"), self.link, mouse)
+        end)
+    end
+    render()
+    window:SetShown(PotPlsDB.showHistory == true)
+end
+
+local function record(name, link, test)
+    local entries = test and demo or history
+    table.insert(entries, 1, { name = name, link = link, time = date("%H:%M") })
+    entries[4] = nil
+    preview = test
+    render()
+    window:SetShown(test or PotPlsDB.showHistory ~= false)
+end
+
 local function createButton()
     local button = CreateFrame("Button", "PotPlsMinimapButton", Minimap)
     button:SetSize(31, 31)
     button:SetFrameStrata("MEDIUM")
     button:SetFrameLevel(Minimap:GetFrameLevel() + 8)
     button:SetPoint("CENTER", Minimap, "CENTER", -56, -56)
-    button:RegisterForClicks("LeftButtonUp")
+    button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     button:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
 
     local icon = button:CreateTexture(nil, "ARTWORK")
@@ -54,16 +155,70 @@ local function createButton()
         GameTooltip:SetText("PotPls")
         GameTooltip:AddLine(PotPlsDB.enabled and "|cff66ff66ON|r" or "|cffff6666OFF|r")
         GameTooltip:AddLine("Left-click to toggle trade requests.", 1, 1, 1)
+        GameTooltip:AddLine("Right-click to toggle recent drops.", 1, 1, 1)
         GameTooltip:Show()
     end
     button:SetScript("OnEnter", tooltip)
     button:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    button:SetScript("OnClick", function()
+    button:SetScript("OnClick", function(_, mouse)
+        if mouse == "RightButton" then
+            toggleHistory()
+            return
+        end
         PotPlsDB.enabled = not PotPlsDB.enabled
         refresh()
         if GameTooltip:IsOwned(button) then tooltip() end
     end)
     refresh()
+end
+
+local function handleLoot(message, test)
+    if not PotPlsDB.enabled then return end
+    if (not test and not IsInGroup()) or (issecretvalue and issecretvalue(message)) then return end
+    local link, id = message:match("(|c[^|]*|Hitem:(%d+)[^|]*|h.-|h|r)")
+    if not potions[tonumber(id)] then return end
+    local name = (single and message:match(single)) or (multiple and message:match(multiple))
+    if not name then return end
+    name = name:match("|Hplayer:([^:|]+)") or name
+    if not test and not groupmate(name) then return end
+
+    record(name, link, test)
+    local request = name .. " picked up " .. link .. ", pls trade"
+    if test then
+        print("[PotPls test] " .. request)
+        return
+    end
+
+    local channel = "SAY"
+    if not IsInInstance() then
+        channel = IsInRaid() and "RAID" or "PARTY"
+    end
+    local send = C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage
+    send(request, channel)
+end
+
+local samples = {
+    ["test mana"] = "|cffffffff|Hitem:13444|h[Major Mana Potion]|h|r",
+    ["test healing"] = "|cffffffff|Hitem:13446|h[Major Healing Potion]|h|r",
+}
+
+SLASH_POTPLS1 = "/potpls"
+SlashCmdList.POTPLS = function(input)
+    local cmd = input:lower():match("^%s*(.-)%s*$")
+    if cmd == "history" then
+        toggleHistory()
+    elseif cmd == "status" then
+        local version = C_AddOns.GetAddOnMetadata("PotPls", "Version")
+        print("PotPls v" .. version .. (PotPlsDB.enabled and " ON" or " OFF"))
+    elseif samples[cmd] then
+        if not PotPlsDB.enabled then
+            print("PotPls is OFF. Left-click the minimap button to enable it.")
+            return
+        end
+        handleLoot(string.format(LOOT_ITEM, "Tester", samples[cmd]), true)
+    else
+        print("/potpls status | history | test mana | test healing")
+    end
 end
 
 local frame = CreateFrame("Frame")
@@ -75,22 +230,20 @@ frame:SetScript("OnEvent", function(self, event, message)
         PotPlsDB = PotPlsDB or {}
         if PotPlsDB.enabled == nil then PotPlsDB.enabled = true end
         self:RegisterEvent("CHAT_MSG_LOOT")
+        self:RegisterEvent("GROUP_ROSTER_UPDATE")
+        createHistory()
         createButton()
         return
     end
-    if not PotPlsDB.enabled then return end
-    if not IsInGroup() or (issecretvalue and issecretvalue(message)) then return end
-    local link, id = message:match("(|c[^|]*|Hitem:(%d+)[^|]*|h.-|h|r)")
-    if not potions[tonumber(id)] then return end
-    local name = (single and message:match(single)) or (multiple and message:match(multiple))
-    if not name then return end
-    name = name:match("|Hplayer:([^:|]+)") or name
-    if not groupmate(name) then return end
-
-    local channel = "SAY"
-    if not IsInInstance() then
-        channel = IsInRaid() and "RAID" or "PARTY"
+    if event == "GROUP_ROSTER_UPDATE" then
+        if not IsInGroup() and #history > 0 then
+            history = {}
+            if not preview then
+                render()
+                window:Hide()
+            end
+        end
+        return
     end
-    local send = C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage
-    send(name .. " picked up " .. link .. ", pls trade", channel)
+    handleLoot(message, false)
 end)

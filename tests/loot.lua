@@ -20,11 +20,30 @@ function GameTooltip:IsOwned(b) return owner == b end
 function GameTooltip:AddLine(line)
     if line:find("ON") or line:find("OFF") then status = line end
 end
-local frame
-function CreateFrame(kind, name, parent)
+local frame, window, rows, clicked
+SlashCmdList = {}
+UIParent = { GetCenter = function() return 500, 300 end }
+date = function() return "12:30" end
+function SetItemRef(item) clicked = item end
+C_AddOns = { GetAddOnMetadata = function() return "1.2.0" end }
+function CreateFrame(kind, name, parent, template)
     local f = widget()
     function f:SetScript(key, fn) self[key] = fn end
-    if kind == "Button" then
+    function f:SetShown(value) self.visible = value end
+    function f:IsShown() return self.visible end
+    function f:Hide() self.visible = false end
+    function f:CreateFontString()
+        local label = widget()
+        function label:SetText(value) self.value = value end
+        return label
+    end
+    if name == "PotPlsHistory" then
+        window, rows = f, {}
+        function f:GetCenter() return 520, 270 end
+        function f:SetPoint(_, _, _, x, y) self.x, self.y = x, y end
+    elseif kind == "Button" and parent == window then
+        if not template then table.insert(rows, f) end
+    elseif kind == "Button" then
         assert(name == "PotPlsMinimapButton" and parent == Minimap)
         button = f
         function f:CreateTexture(_, layer)
@@ -52,7 +71,7 @@ local mana="|cffffffff|Hitem:13444:0:0|h[Major Mana Potion]|h|r"
 local heal="|cnIQ1:|Hitem:13446::::::::|h[Major Healing Potion]|h|r"
 function check(msg,c,item)
  sent=nil
- event(nil,nil,msg)
+ event(nil,"CHAT_MSG_LOOT",msg)
  assert(sent==(c and c.."Bob picked up "..item..", pls trade"),tostring(sent))
 end
 local msg="Bob receives loot: "..mana.."."
@@ -81,4 +100,39 @@ check(msg)
 button:OnClick()
 assert(not icon.gray)
 check(msg, "RAID", mana)
-print("Loot, minimap toggle and reload tests passed")
+assert(window.visible and rows[1].link == mana)
+assert(rows[1].time.value == "12:30" and rows[1].player.value == "Bob")
+rows[1]:OnClick("LeftButton")
+assert(clicked == "item:13444:0:0")
+local healing = "Bob receives loot: "..heal.."."
+check(healing, "RAID", heal)
+check(healing, "RAID", heal)
+check(msg, "RAID", mana)
+assert(#rows == 3 and rows[1].link == mana and rows[2].link == heal and rows[3].link == heal)
+button:OnClick("RightButton")
+assert(not window.visible and PotPlsDB.enabled)
+check(healing, "RAID", heal)
+assert(not window.visible and rows[1].link == heal)
+local cmd = SlashCmdList.POTPLS
+sent = nil
+cmd("test mana")
+assert(window.visible and rows[1].player.value == "Tester" and not rows[2].visible)
+cmd("history")
+cmd("history")
+assert(rows[1].link == heal and rows[2].link == mana and not sent)
+count = 0
+event(nil, "GROUP_ROSTER_UPDATE")
+assert(not window.visible)
+cmd("history")
+assert(not rows[1].visible)
+cmd("test mana")
+cmd("test healing")
+assert(rows[1].link:find("13446") and rows[2].link:find("13444") and not sent)
+button:OnClick("LeftButton")
+cmd("test mana")
+assert(not sent and rows[1].link:find("13446"))
+cmd("status")
+window:OnDragStop()
+loadAddon()
+assert(window.x == 20 and window.y == -30 and not PotPlsDB.enabled)
+print("Loot, minimap, history, demo and reload tests passed")

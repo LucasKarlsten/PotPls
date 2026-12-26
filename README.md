@@ -20,6 +20,22 @@ If you use a minimap button manager, look for PotPls in its menu. No extra libra
 
 For a manual install from the source archive, copy only the inner `PotPls` folder into `AddOns`.
 
+## Recent drops
+
+Right-click the minimap button or type `/potpls history` to show or hide the window. It opens automatically on the first qualifying drop unless you hide it. Drag the title to move it. PotPls remembers your position and visibility per character.
+
+The newest three drops appear first with the player's name, the potion and local time. Click a row to inspect the item. Leaving the group or reloading the UI clears the list. Switching PotPls off pauses both tracking and requests.
+
+## Try it solo
+
+| Command | Result |
+| --- | --- |
+| `/potpls status` | Print version and ON/OFF state. |
+| `/potpls test mana` | Preview a Major Mana Potion drop. |
+| `/potpls test healing` | Preview a Major Healing Potion drop. |
+
+Enable PotPls first. Test drops use the loot parser with a simulated player and print the request only to you. The preview has its own three rows. Close it and use `/potpls history` to see real drops again. A real drop also ends the preview.
+
 ## Verify
 
 Run `lua tests/loot.lua` from the repository root to simulate loot events. The tests mock the game API. To check in game, group up in a dungeon and have another player loot a qualifying potion. Look for a single /say message with their name and the item link. Loot one yourself and check that PotPls stays quiet.
