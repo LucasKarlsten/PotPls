@@ -15,7 +15,7 @@ Running low on mana halfway through a dungeon? PotPls spots Major Mana Potions a
 PotPls sends one message per matching drop, including stacks. It uses /say inside instances and party or raid chat outdoors. Your own drops are ignored. Only the player requesting potions needs to install PotPls. Trades are always manual.
 
 - Left-click the minimap potion to pause or resume tracking and chat requests. Both start enabled.
-- Right-click to show or hide the last three drops. Click a row to inspect the potion.
+- Right-click to edit your message with a local preview or show and hide the last three drops. Click a row to inspect the potion.
 - Drag the title to move the window. Your settings are saved per character. Leaving the group or reloading clears the list.
 - Try `/potpls test mana` or `/potpls test healing` while solo. The preview is visible only to you.
 

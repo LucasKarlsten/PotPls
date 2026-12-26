@@ -16,7 +16,9 @@ The item is clickable in chat. PotPls ignores your own loot and stays quiet when
 
 ## Customize your message
 
-Type this in WoW chat to save a message for the current character and see a local preview.
+Right-click the minimap potion and choose **Edit Message**. Edit the current text and check the local preview. Click **Save** or press Enter to keep it. **Restore Default** changes the draft until you save. Cancel or Escape discards your edits.
+
+Alternatively, type this in WoW chat to save a message for the current character and see a local preview.
 
 ```
 /potpls msg Hey {name}, could I get {item} please?
@@ -40,7 +42,7 @@ For a manual install from the source archive, copy only the inner `PotPls` folde
 
 ## Recent drops
 
-Right-click the minimap button or type `/potpls history` to show or hide the window. It opens automatically on the first qualifying drop unless you hide it. Drag the title to move it. PotPls remembers your position and visibility per character.
+Right-click the minimap button and choose **Show History** or **Hide History**, or type `/potpls history` to show or hide the window. It opens automatically on the first qualifying drop unless you hide it. Drag the title to move it. PotPls remembers your position and visibility per character.
 
 The newest three drops appear first with the player's name, the potion and local time. Click a row to inspect the item. Leaving the group or reloading the UI clears the list. Switching PotPls off pauses both tracking and requests.
 

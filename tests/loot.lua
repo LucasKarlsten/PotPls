@@ -22,10 +22,13 @@ function GameTooltip:AddLine(line)
 end
 local frame, window, rows, clicked
 SlashCmdList = {}
-UIParent = { GetCenter = function() return 500, 300 end }
+UISpecialFrames = {}
+local menu, editor, input, controls = nil, nil, nil, {}
+local function scale() return 1 end
+UIParent = { GetEffectiveScale = scale, GetCenter = function() return 500, 300 end }
 date = function() return "12:30" end
 function SetItemRef(item) clicked = item end
-C_AddOns = { GetAddOnMetadata = function() return "1.3.0" end }
+C_AddOns = { GetAddOnMetadata = function() return "1.3.1" end }
 function CreateFrame(kind, name, parent, template)
     local f = widget()
     function f:SetScript(key, fn) self[key] = fn end
@@ -37,7 +40,23 @@ function CreateFrame(kind, name, parent, template)
         function label:SetText(value) self.value = value end
         return label
     end
-    if name == "PotPlsHistory" then
+    function f:Show() self.visible = true end
+    function f:SetEnabled(v) self.enabled = v end
+    function f:SetText(v)
+        self.value = v
+        if kind == "EditBox" then self:OnTextChanged() end
+        if kind == "Button" then controls[v] = self end
+    end
+    function f:GetText() return self.value end
+    if name == "PotPlsMenu" then
+        menu = f
+    elseif name == "PotPlsEditor" then
+        editor = f
+    elseif kind == "EditBox" then
+        input = f
+    elseif parent and (parent == menu or parent == editor) then
+        assert(kind == "Button")
+    elseif name == "PotPlsHistory" then
         window, rows = f, {}
         function f:GetCenter() return 520, 270 end
         function f:SetPoint(_, _, _, x, y) self.x, self.y = x, y end
@@ -46,6 +65,8 @@ function CreateFrame(kind, name, parent, template)
     elseif kind == "Button" then
         assert(name == "PotPlsMinimapButton" and parent == Minimap)
         button = f
+        f.GetEffectiveScale = scale
+        function f:GetCenter() return 700, 500 end
         function f:CreateTexture(_, layer)
             local texture = widget()
             if layer == "ARTWORK" then
@@ -110,6 +131,9 @@ check(healing, "RAID", heal)
 check(msg, "RAID", mana)
 assert(#rows == 3 and rows[1].link == mana and rows[2].link == heal and rows[3].link == heal)
 button:OnClick("RightButton")
+assert(menu.visible and window.visible and PotPlsDB.enabled)
+controls["Hide History"]:OnClick()
+assert(not menu.visible)
 assert(not window.visible and PotPlsDB.enabled)
 check(healing, "RAID", heal)
 assert(not window.visible and rows[1].link == heal)
@@ -173,3 +197,42 @@ assert(not PotPlsDB.message and PotPlsDB.enabled and PotPlsDB.x == 20)
 check(msg, "RAID", mana)
 print = oldPrint
 print("Custom message tests passed")
+
+local function edit()
+    button:OnClick("RightButton")
+    controls["Edit Message"]:OnClick()
+    assert(editor.visible and not menu.visible)
+end
+sent = nil
+edit()
+local default = "{name} picked up {item}, pls trade"
+assert(input.value == default)
+input:SetText("{typo}")
+assert(not controls.Save.enabled)
+input:OnEnterPressed()
+assert(editor.visible and not PotPlsDB.message)
+input:SetText("Thanks {name}! May I have {item}?")
+assert(controls.Save.enabled)
+controls.Save:OnClick()
+assert(not editor.visible and not sent)
+local saved = PotPlsDB.message
+assert(saved == "Thanks {name}! May I have {item}?")
+edit()
+assert(input.value == saved)
+controls["Restore Default"]:OnClick()
+assert(input.value == default and PotPlsDB.message == saved)
+controls.Cancel:OnClick()
+assert(not editor.visible and PotPlsDB.message == saved)
+edit()
+input:SetText("discard me")
+input:OnEscapePressed()
+assert(not editor.visible and PotPlsDB.message == saved and not sent)
+expect(msg, "RAID", "Thanks Bob! May I have "..mana.."?")
+loadAddon()
+edit()
+assert(input.value == saved)
+controls["Restore Default"]:OnClick()
+input:OnEnterPressed()
+assert(not editor.visible)
+check(msg, "RAID", mana)
+print("Minimap menu, edit, save, cancel, validation and restore tests passed")

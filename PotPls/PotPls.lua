@@ -69,17 +69,21 @@ local function toggleHistory()
     window:SetShown(PotPlsDB.showHistory)
 end
 
-local function createHistory()
-    window = CreateFrame("Frame", "PotPlsHistory", UIParent, "BackdropTemplate")
-    window:SetSize(324, 98)
-    window:SetBackdrop({
+local function stylePanel(box)
+    box:SetBackdrop({
         bgFile = "Interface\\Buttons\\WHITE8X8",
         edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12,
         insets = { left = 3, right = 3, top = 3, bottom = 3 },
     })
-    window:SetBackdropColor(0.03, 0.02, 0.01, 0.84)
-    window:SetBackdropBorderColor(0.95, 0.73, 0.32)
-    window:SetClampedToScreen(true)
+    box:SetBackdropColor(0.03, 0.02, 0.01, 0.84)
+    box:SetBackdropBorderColor(0.95, 0.73, 0.32)
+    box:SetClampedToScreen(true)
+end
+
+local function createHistory()
+    window = CreateFrame("Frame", "PotPlsHistory", UIParent, "BackdropTemplate")
+    window:SetSize(324, 98)
+    stylePanel(window)
     window:SetPoint("CENTER", UIParent, "CENTER", PotPlsDB.x or 0, PotPlsDB.y or 140)
     window:SetMovable(true)
     window:EnableMouse(true)
@@ -128,6 +132,133 @@ local function record(name, link, test)
     window:SetShown(test or PotPlsDB.showHistory ~= false)
 end
 
+local defaultMessage = "{name} picked up {item}, pls trade"
+
+local function formatRequest(template, name, link)
+    local values = { name = name, item = link }
+    -- Replace in one pass so percent signs and inserted links stay literal.
+    local text = template:gsub("{(%a+)}", values)
+    if #text <= 255 then return text end
+end
+
+local function previewMessage(text)
+    if text == "" then return nil, "Enter a message." end
+    if text:find("[|%c]") or text:find("^/") or
+       text:gsub("{name}", ""):gsub("{item}", ""):find("[{}]") then
+        return nil, "Use plain text with optional {name} and {item}. Leave out /s."
+    end
+    local sample = formatRequest(text, "Tester", "|cffffffff|Hitem:13444|h[Major Mana Potion]|h|r")
+    if not sample then return nil, "Message too long. Shorten it before saving." end
+    return sample
+end
+
+local function configureMessage(text)
+    if text == "" then
+        print("PotPls: " .. (PotPlsDB.message or defaultMessage))
+        print("/potpls msg Hey {name}, could I get {item}?")
+        print("/potpls reset to restore the default.")
+        return
+    end
+    local sample, err = previewMessage(text)
+    if not sample then
+        print("PotPls: " .. err)
+        return
+    end
+    PotPlsDB.message = text
+    print("[PotPls saved] " .. sample)
+    return true
+end
+
+local function panel(name, caption, width, height)
+    local box = CreateFrame("Frame", name, UIParent, "BackdropTemplate")
+    box:Hide()
+    box:SetSize(width, height)
+    box:SetFrameStrata("DIALOG")
+    stylePanel(box)
+    box:EnableMouse(true)
+    label(box, "GameFontNormal", 14, -12, width - 46):SetText(caption)
+    local close = CreateFrame("Button", nil, box, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT")
+    close:SetScript("OnClick", function() box:Hide() end)
+    table.insert(UISpecialFrames, name)
+    return box
+end
+
+local function action(parent, caption, x, y, width, handler)
+    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    b:SetSize(width, 24)
+    b:SetPoint("TOPLEFT", x, y)
+    b:SetText(caption)
+    b:SetScript("OnClick", handler)
+    return b
+end
+
+local editor, input
+local function openEditor()
+    if not editor then
+        editor = panel("PotPlsEditor", "PotPls  ·  Edit Message", 420, 218)
+        editor:SetPoint("CENTER")
+        label(editor, "GameFontHighlightSmall", 16, -37, 388):SetText(
+            "Use {name} for the player and {item} for the potion. Leave out /s.")
+        input = CreateFrame("EditBox", nil, editor, "InputBoxTemplate")
+        input:SetSize(380, 28)
+        input:SetPoint("TOPLEFT", 22, -54)
+        input:SetAutoFocus(false)
+        label(editor, "GameFontNormalSmall", 16, -92, 388):SetText("Preview (only you can see this)")
+        local example = label(editor, "GameFontHighlightSmall", 16, -110, 388)
+        example:SetWordWrap(true)
+        example:SetHeight(62)
+        example:SetJustifyV("TOP")
+        local function draft() return input:GetText():match("^%s*(.-)%s*$") end
+        local function save()
+            if previewMessage(draft()) and configureMessage(draft()) then editor:Hide() end
+        end
+        local function cancel() editor:Hide() end
+        action(editor, "Restore Default", 14, -180, 130, function()
+            input:SetText(defaultMessage)
+            input:SetFocus()
+        end)
+        action(editor, "Cancel", 228, -180, 84, cancel)
+        local saveButton = action(editor, "Save", 322, -180, 84, save)
+        input:SetScript("OnTextChanged", function()
+            local sample, err = previewMessage(draft())
+            example:SetText(sample or ("|cffff7777" .. err .. "|r"))
+            saveButton:SetEnabled(sample ~= nil)
+        end)
+        input:SetScript("OnEscapePressed", cancel)
+        input:SetScript("OnEnterPressed", save)
+        editor:SetScript("OnHide", function() input:ClearFocus() end)
+    end
+    editor:Show()
+    input:SetText(PotPlsDB.message or defaultMessage)
+    input:SetFocus()
+    input:HighlightText()
+end
+
+local menu, historyButton
+local function toggleMenu(anchor)
+    GameTooltip:Hide()
+    if menu and menu:IsShown() then menu:Hide() return end
+    if not menu then
+        menu = panel("PotPlsMenu", "PotPls", 172, 100)
+        action(menu, "Edit Message", 12, -32, 148, function()
+            menu:Hide()
+            openEditor()
+        end)
+        historyButton = action(menu, "Show History", 12, -62, 148, function()
+            menu:Hide()
+            toggleHistory()
+        end)
+    end
+    historyButton:SetText(window:IsShown() and "Hide History" or "Show History")
+    -- Keep the menu visible even if a minimap button manager collapses.
+    local x, y = anchor:GetCenter()
+    local scale = anchor:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    menu:ClearAllPoints()
+    menu:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", x * scale - 14, y * scale - 10)
+    menu:Show()
+end
+
 local function createButton()
     local button = CreateFrame("Button", "PotPlsMinimapButton", Minimap)
     button:SetSize(31, 31)
@@ -155,52 +286,22 @@ local function createButton()
         GameTooltip:SetText("PotPls")
         GameTooltip:AddLine(PotPlsDB.enabled and "|cff66ff66ON|r" or "|cffff6666OFF|r")
         GameTooltip:AddLine("Left-click to toggle trade requests.", 1, 1, 1)
-        GameTooltip:AddLine("Right-click to toggle recent drops.", 1, 1, 1)
-        GameTooltip:AddLine("/potpls msg to customize chat.", 1, 1, 1)
+        GameTooltip:AddLine("Right-click for Edit Message and History.", 1, 1, 1)
         GameTooltip:Show()
     end
     button:SetScript("OnEnter", tooltip)
     button:SetScript("OnLeave", function() GameTooltip:Hide() end)
     button:SetScript("OnClick", function(_, mouse)
         if mouse == "RightButton" then
-            toggleHistory()
+            toggleMenu(button)
             return
         end
+        if menu then menu:Hide() end
         PotPlsDB.enabled = not PotPlsDB.enabled
         refresh()
         if GameTooltip:IsOwned(button) then tooltip() end
     end)
     refresh()
-end
-
-local defaultMessage = "{name} picked up {item}, pls trade"
-
-local function formatRequest(template, name, link)
-    local values = { name = name, item = link }
-    -- Replace in one pass so percent signs and inserted links stay literal.
-    local text = template:gsub("{(%a+)}", values)
-    if #text <= 255 then return text end
-end
-
-local function configureMessage(text)
-    if text == "" then
-        print("PotPls: " .. (PotPlsDB.message or defaultMessage))
-        print("/potpls msg Hey {name}, could I get {item}?")
-        print("/potpls reset to restore the default.")
-        return
-    end
-    if text:find("[|%c]") or text:find("^/") or
-       text:gsub("{name}", ""):gsub("{item}", ""):find("[{}]") then
-        print("PotPls: Use plain text with optional {name} and {item}. Leave out /s.")
-        return
-    end
-    local preview = formatRequest(text, "Tester", "|cffffffff|Hitem:13444|h[Major Mana Potion]|h|r")
-    if not preview then
-        print("PotPls: Message too long. Your previous message is unchanged.")
-        return
-    end
-    PotPlsDB.message = text
-    print("[PotPls saved] " .. preview)
 end
 
 local function handleLoot(message, test)
